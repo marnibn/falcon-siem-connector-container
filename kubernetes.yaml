@@ -1,0 +1,90 @@
+# Example deployment. Build the image, push it to a PRIVATE registry and
+# replace the <placeholders> below before applying.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: falcon-siem-connector
+type: Opaque
+stringData:
+  client-id: <API client ID>
+  client-secret: <API client secret>
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: falcon-siem-connector
+spec:
+  # Keep a single instance per API client / app_id.
+  replicas: 1
+  serviceName: falcon-siem-connector
+  selector:
+    matchLabels:
+      app: falcon-siem-connector
+  template:
+    metadata:
+      labels:
+        app: falcon-siem-connector
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: connector
+          # Use a version tag, never "latest"; better still, pin @sha256:<digest>.
+          image: <registry>/falcon-siem-connector:<connector-version>
+          env:
+            - name: FALCON_API_BASE_URL
+              value: https://api.eu-1.crowdstrike.com
+            - name: FALCON_CLIENT_ID_FILE
+              value: /run/secrets/falcon/client-id
+            - name: FALCON_CLIENT_SECRET_FILE
+              value: /run/secrets/falcon/client-secret
+            - name: FALCON_SYSLOG_HOST
+              value: <siem-host>
+            - name: FALCON_SYSLOG_PORT
+              value: "514"
+            - name: FALCON_SYSLOG_PROTOCOL
+              value: tcp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/log/crowdstrike/falconhoseclient
+            - name: run
+              mountPath: /run/falcon
+            - name: credentials
+              mountPath: /run/secrets/falcon
+              readOnly: true
+      volumes:
+        - name: run
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        - name: credentials
+          secret:
+            secretName: falcon-siem-connector
+            defaultMode: 0440
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            # Offsets, output and logs. With the package defaults, rotation can
+            # keep up to ~11 GB; lower it with a conf.d file if needed.
+            storage: 20Gi
