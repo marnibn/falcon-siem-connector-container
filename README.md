@@ -15,14 +15,14 @@ A small, hardened container build for the CrowdStrike Falcon SIEM Connector
   no capabilities. The connector is PID 1, opens no listening ports and stops
   cleanly on `SIGTERM`.
 - **Supported base.** Ubuntu 24.04 LTS, one of the releases CrowdStrike lists
-  for the connector, never `latest`.
+  for the connector.
 
 ## Build
 
 1. In the Falcon console, open **Support and resources → Tool downloads** and
    download the latest *Falcon SIEM Connector for Ubuntu* package
    (`crowdstrike-cs-falconhoseclient_<version>_amd64.deb`). Copy it next to the
-   `Dockerfile`; `*.deb` is git-ignored.
+   `Dockerfile`.
 2. Build, tagging the image with the connector version:
 
    ```sh
